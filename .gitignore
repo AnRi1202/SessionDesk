@@ -1,0 +1,26 @@
+# Generated app bundle & build artifacts
+Session Desk.app/
+.build-cache/
+.worktrees/
+
+# Large model weights
+*.gguf
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# macOS & editor clutter
+.DS_Store
+*.swp
+*~
+.vscode/
+.idea/
+
+# Local previews and private data
+/Preview.png
+.env*
+*.log
+*.sqlite*
+*.jsonl
+*.pem

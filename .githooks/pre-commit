@@ -1,0 +1,46 @@
+#!/bin/bash
+set -euo pipefail
+
+staged="$(git diff --cached --name-only --diff-filter=ACMR)"
+if [[ -z "$staged" ]]; then
+    exit 0
+fi
+
+# 1. Block generated artifacts & model weights
+while IFS= read -r file; do
+    case "$file" in
+        "Session Desk.app/"*|*.gguf|.build-cache/*|.worktrees/*)
+            echo "pre-commit: refusing to commit generated/ignored artifact: $file" >&2
+            exit 1
+            ;;
+    esac
+done <<< "$staged"
+
+# 2. Block unresolved merge conflict markers
+if git diff --cached --check >/dev/null 2>&1; then
+    :
+else
+    echo "pre-commit: whitespace or conflict marker error detected (run 'git diff --cached --check')" >&2
+    git diff --cached --check >&2 || true
+    exit 1
+fi
+
+# 3. Fast syntax checks on staged Python/JS files
+py_files=()
+js_files=()
+while IFS= read -r file; do
+    case "$file" in
+        *.py) py_files+=("$file") ;;
+        *.js) js_files+=("$file") ;;
+    esac
+done <<< "$staged"
+
+if [[ "${#py_files[@]}" -gt 0 ]]; then
+    /usr/bin/python3 -m py_compile "${py_files[@]}"
+fi
+
+if [[ "${#js_files[@]}" -gt 0 ]] && command -v node >/dev/null 2>&1; then
+    for js in "${js_files[@]}"; do
+        node --check "$js"
+    done
+fi

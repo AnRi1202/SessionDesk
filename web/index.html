@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Session Desk</title>
+    <link rel="icon" href="/icon.png" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <img src="/icon.png" width="30" height="30" alt="" />
+      <h1>Session Desk</h1>
+      <button id="usage" type="button" aria-label="アカウント別の使用量を開く" aria-haspopup="dialog"></button>
+      <button id="searchToggle" aria-expanded="false">
+        <span aria-hidden="true">⌕</span>
+        セッションを探す
+        <kbd>⌘F</kbd>
+      </button>
+      <button
+        id="refresh"
+        class="tool"
+        title="一覧を更新"
+        aria-label="一覧を更新"
+      >
+        ↻
+      </button>
+      <button
+        id="monitorToggle"
+        class="tool"
+        title="スマート監視"
+        aria-label="スマート監視"
+      >
+        ◎
+      </button>
+      <button id="resetSync" class="tool" title="同期をリセット" aria-label="同期をリセット">⟲</button>
+      <button id="alertsToggle" class="tool" title="通知" aria-label="通知" aria-haspopup="dialog">♧<span id="alertCount" hidden></span></button>
+      <button id="settingsToggle" class="tool" title="設定" aria-label="設定" aria-haspopup="dialog">⚙</button>
+      <button id="askChange" title="画面の変更を依頼" aria-label="変更を依頼 (Ask for changes)">変更を依頼</button>
+    </header>
+    <main>
+      <aside aria-label="セッション一覧">
+        <div class="boardhead">
+          <h2 id="boardTitle">セッションの稼働状況</h2>
+          <label class="search" hidden id="searchBox">
+            <input
+              type="search"
+              id="query"
+              maxlength="500"
+              placeholder="件名・フォルダ・セッションを検索"
+              aria-label="セッションを検索"
+            />
+          </label>
+          <div class="filters">
+            <select id="historyFilter" aria-label="履歴の種類" hidden>
+              <option value="all">セッション履歴</option>
+              <option value="attention">要確認・未読</option>
+              <option value="pinned">ピン留め</option>
+              <option value="links">保存したリンク</option>
+            </select>
+            <select id="service" aria-label="サービス"></select>
+            <button id="openService" type="button" hidden>サービスを開く</button>
+            <div id="hostFilter" aria-label="端末">
+              <button data-host="" aria-pressed="true">両方</button>
+              <button data-host="Mac" aria-pressed="false">Mac</button>
+              <button data-host="myDesktop" aria-pressed="false">
+                myDesktop
+              </button>
+            </div>
+          </div>
+          <div id="connection" role="status" hidden></div>
+          <div id="feedback" class="feedback" role="status" hidden></div>
+        </div>
+        <div id="list"></div>
+      </aside>
+      <div
+        id="split"
+        role="separator"
+        aria-label="セッション一覧の幅"
+        aria-orientation="vertical"
+        aria-valuemin="40"
+        aria-valuemax="75"
+        aria-valuenow="65"
+        tabindex="0"
+      ></div>
+      <section id="workspace" aria-label="編集ペイン">
+        <div class="panelnav">
+          <button id="back">‹ 一覧に戻る</button>
+          <button id="toMonitor" hidden>‹ スマート監視</button>
+        </div>
+        <div id="monitor">
+          <div class="monitorhead">
+            <h2>スマート監視</h2>
+            <button id="refreshMonitor" type="button">最新を確認</button>
+            <button
+              id="newThread"
+              type="button"
+              disabled
+              aria-label="新しい会話"
+              title="新しい会話"
+            >
+              ＋ 新しい会話
+            </button>
+          </div>
+          <div class="monitorstatus">
+            <span id="liveState"></span>
+            <button type="button" id="toggleCounts" aria-expanded="false">
+              稼働件数 ⌄
+            </button>
+          </div>
+          <div id="countPanel" hidden></div>
+          <section id="priorities" hidden>
+            <div><strong>いま確認すること</strong><button type="button" id="morePriorities" aria-expanded="false"></button></div>
+            <div id="priorityList"></div>
+          </section>
+          <select id="monitorThread" aria-label="スマート監視 の報告と会話"></select>
+          <button type="button" id="latestReport" hidden>最新の報告を見る ↑</button>
+          <div id="transcript">
+            <div id="monitorBody"></div>
+            <div id="conversation" aria-live="polite"></div>
+          </div>
+          <details id="eventsPanel" hidden>
+            <summary>状態の変化</summary>
+            <div id="events"></div>
+          </details>
+          <form id="composer">
+            <div id="suggestions" hidden>
+              <button type="button" data-prompt="今、私が先に確認することと、その理由を教えてください。">次にすること</button>
+              <button type="button" data-prompt="作業ごとの進捗を短くまとめてください。">進捗まとめ</button>
+              <button type="button" data-prompt="最近届いた応答の要点を教えてください。">最近の結果</button>
+            </div>
+            <label for="question" class="visuallyHidden">スマート監視 に質問</label>
+            <input
+              id="question"
+              maxlength="500"
+              autocomplete="off"
+              placeholder="作業について質問"
+            />
+            <button
+              id="ask"
+              type="submit"
+              class="primary"
+              disabled
+              aria-label="質問を送る"
+            >
+              送信
+            </button>
+            <small id="questionStatus" role="status"></small>
+          </form>
+        </div>
+        <div id="editingPane" hidden>
+          <div id="head">
+            <span class="eyebrow" id="origin">ワークスペース</span>
+            <h2 id="title">セッションを選択</h2>
+            <div id="path"></div>
+            <div class="detailActions">
+              <button id="openSession" type="button">元の会話を開く</button>
+              <button id="handoffSession" type="button" hidden>別のサービスで続ける…</button>
+              <button id="pinSession" type="button" aria-pressed="false">ピン留め</button>
+              <button id="ackSession" type="button" hidden>確認済みにする</button>
+              <button id="copyID" type="button">IDをコピー</button>
+              <button id="removeLink" type="button" hidden>リンクを削除</button>
+            </div>
+          </div>
+          <details id="context" hidden>
+            <summary>依頼と最新の応答</summary>
+            <h3>依頼 <button data-copy-text="request" type="button">コピー</button></h3>
+            <p id="request"></p>
+            <h3>最新の応答 <button data-copy-text="response" type="button">コピー</button></h3>
+            <p id="response"></p>
+            <div id="related" hidden><h3>関連セッション</h3><div id="relatedItems"></div></div>
+          </details>
+          <div class="tabs" aria-label="編集内容">
+            <button data-tab="draft" aria-pressed="true">返信下書き</button>
+            <button data-tab="note" aria-pressed="false">メモ</button>
+            <button data-tab="file" aria-pressed="false">ファイル</button>
+          </div>
+          <div id="editor">
+            <div class="editorbar">
+              <label for="body" id="label">返信下書き</label>
+              <span id="saved" role="status"></span>
+            </div>
+            <textarea
+              id="body"
+              disabled
+              spellcheck="false"
+              aria-labelledby="label"
+            ></textarea>
+            <div class="actions">
+              <button id="copy" disabled>コピー</button>
+              <button id="openFile" hidden>ファイルを開く</button>
+              <button class="primary" id="writeFile" hidden disabled>
+                保存
+              </button>
+            </div>
+            <input id="fileInput" type="file" hidden />
+          </div>
+        </div>
+      </section>
+    </main>
+    <dialog id="settingsDialog" class="deskDialog" aria-labelledby="settingsTitle">
+      <h2 id="settingsTitle">設定</h2>
+      <div class="settingFields">
+        <label><input type="checkbox" data-setting="remote" /> myDesktop のセッションを統合</label>
+        <label><input type="checkbox" data-setting="ai" /> 外部 AI（Claude / ChatGPT）で作業の流れをまとめる</label>
+        <label for="monitorService">監視 AI サービス
+          <select id="monitorService">
+            <option value="claude">Claude</option>
+            <option value="codex">ChatGPT (Codex)</option>
+          </select>
+        </label>
+        <label><input type="checkbox" data-setting="privateView" /> プレビューを隠す</label>
+        <form id="unreadSettings"><label for="unreadHours">最近の結果の表示期間（時間）</label>
+          <input id="unreadHours" type="number" min="1" max="168" required /><button type="submit">適用</button>
+        </form>
+        <button id="autoWidth" type="button">Mac と myDesktop の幅を自動調整に戻す</button>
+        <button id="grokPermission" type="button" hidden>Grok Bot のアクセシビリティを許可</button>
+        <button id="addLink" type="button">会話リンクを追加</button>
+        <button id="registerRaycast" type="button">Raycast 用に追加</button>
+      </div>
+      <fieldset>
+        <legend>通知設定</legend>
+        <label><input type="checkbox" data-setting="attention" /> 操作待ち・要確認・エラー</label>
+        <label><input type="checkbox" data-setting="replies" /> 応答・未読の更新</label>
+        <label><input type="checkbox" data-setting="usage" /> 使用量の警告</label>
+        <button id="notificationPermission" type="button">システム通知を許可</button>
+        <button id="testNotification" type="button">テスト通知を送る</button>
+      </fieldset>
+      <p class="dialogStatus" role="status"></p>
+      <form method="dialog" class="actions"><button>閉じる</button></form>
+    </dialog>
+    <dialog id="linkDialog" class="deskDialog" aria-labelledby="linkTitle">
+      <form id="linkForm">
+        <h2 id="linkTitle">会話リンクを追加</h2>
+        <label for="linkName">件名</label><input id="linkName" required maxlength="120" />
+        <label for="linkURL">会話の URL</label><input id="linkURL" type="url" required maxlength="1000" />
+        <p class="dialogStatus" role="status"></p>
+        <div class="actions"><button id="cancelLink" type="button">キャンセル</button><button class="primary">追加</button></div>
+      </form>
+    </dialog>
+    <dialog id="usageDialog" class="deskDialog" aria-labelledby="usageTitle">
+      <h2 id="usageTitle">アカウント別の使用量</h2>
+      <label for="usageAccount">アカウント</label><select id="usageAccount"></select>
+      <div id="accountCards"></div>
+      <p><a href="https://cursor.com/dashboard?tab=usage" target="_blank" rel="noopener noreferrer">Cursor の使用量を開く</a>
+        <span id="cursorUsageValue">取得中…</span></p>
+      <p class="dialogStatus" role="status"></p>
+      <form method="dialog" class="actions"><button>閉じる</button></form>
+    </dialog>
+    <dialog id="alertsDialog" class="deskDialog" aria-labelledby="alertsTitle">
+      <h2 id="alertsTitle">通知</h2>
+      <div id="alertsList"></div>
+      <p class="dialogStatus" role="status"></p>
+      <form method="dialog" class="actions"><button>閉じる</button></form>
+    </dialog>
+    <dialog id="handoffDialog" class="deskDialog" aria-labelledby="handoffTitle">
+      <h2 id="handoffTitle">別のサービスで続ける</h2>
+      <div id="handoffChoices" hidden>
+        <label for="handoffSource">元のセッション</label>
+        <select id="handoffSource"></select>
+      </div>
+      <div id="handoffPreview" hidden>
+        <h3 id="handoffSessionTitle"></h3>
+        <p id="handoffTarget"></p>
+        <p id="handoffFolder"></p>
+        <label for="handoffMemo">引き継ぎメモ</label>
+        <textarea id="handoffMemo" rows="10"></textarea>
+        <small>メモをコピーし、移行先の CLI に貼り付けて作業を続けられます。</small>
+      </div>
+      <p class="dialogStatus" role="status"></p>
+      <div class="actions">
+        <button id="closeHandoff" type="button">閉じる</button>
+        <button id="prepareHandoff" type="button" hidden>メモを作成</button>
+        <button id="copyHandoff" type="button" hidden>メモをコピー</button>
+        <button id="saveHandoff" type="button" hidden>メモを保存</button>
+        <button id="openHandoff" class="primary" type="button" hidden>メモをコピーして開く</button>
+      </div>
+    </dialog>
+    <div id="pickLayer" hidden></div>
+    <div id="pickBar" hidden role="status">変更したい箇所を選択 <button id="chooseArea">一覧から選ぶ</button><button id="cancelPick">キャンセル</button></div>
+    <dialog id="changeDialog" aria-labelledby="changeTitle">
+      <h2 id="changeTitle">変更を依頼</h2>
+      <label for="changeArea">対象</label><select id="changeArea"></select>
+      <label for="changeOption" hidden id="changeOptionLabel">メニュー項目</label><select id="changeOption" hidden></select>
+      <label for="changeNote">どう変えたいですか？</label>
+      <textarea id="changeNote" rows="3" placeholder="変更してほしい内容"></textarea>
+      <small id="changeHint" role="status">依頼をコピーして Codex のチャットに貼り付けます。</small>
+      <textarea id="manualCopy" readonly hidden aria-label="コピー用の依頼文"></textarea>
+      <div class="actions"><button id="closeChange">閉じる</button><button class="primary" id="copyChange" disabled>依頼をコピー</button></div>
+    </dialog>
+    <script src="/app.js" defer></script>
+    <script src="/handoff.js" defer></script>
+  </body>
+</html>
