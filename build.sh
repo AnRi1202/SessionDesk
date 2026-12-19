@@ -95,6 +95,8 @@ fi
 if [[ ! -f "$APP/Resources/Desk.icns" || SessionDesk.png -nt "$APP/Resources/Desk.icns" || Icon.swift -nt "$APP/Resources/Desk.icns" ]]; then
     swift -module-cache-path "$MODULE_CACHE" Icon.swift SessionDesk.png "$APP/Resources/Desk.icns"
 fi
+mkdir -p "$APP/Resources/Linux"
+cp linux/sessions.py linux/usage.py "$APP/Resources/Linux/"
 codesign --force --sign - "$APP_BUNDLE"
 codesign --verify --strict "$APP_BUNDLE"
 

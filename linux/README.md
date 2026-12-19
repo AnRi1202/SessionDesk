@@ -1,4 +1,4 @@
-# Session Desk for myDesktop
+# Session Desk for Linux
 
 XFCEのアプリ一覧で「Session Desk」を選びます。初期画面はこのPCの稼働状況で、操作待ち、実行中、未読の順に表示します。「実行中」に入ったセッションは先頭に加わり、作業を続けている間は同じ並び順で「作業内容」の抜粋が更新されます。他の状態は更新の新しい順です。MacからはSSH経由で両方の端末をまとめて見られます。
 
@@ -12,14 +12,14 @@ XFCEのアプリ一覧で「Session Desk」を選びます。初期画面はこ�
 - Ctrl+F で検索、Ctrl+R で更新、Ctrl+Q で終了します。履歴は起動中に15秒間隔で確認します。システムトレイが使えるときは閉じるボタンでトレイに格納します。
 - 「同期をリセット」で、進行中の取得結果を破棄して状態を取得し直します。確認済みの記録、ピン留め、未読の表示期間は保持します。
 - Codex、Claude DesktopのCodeとCowork、Grok BotはデスクトップのURLハンドラを使います。Codex CLI、Claude CLI、Antigravity CLIは元のディレクトリでWezTermの新しいタブで再開します。そのディレクトリが消えている場合は再開できません。
-- Mac版またはWeb版から CLI の会話を再開すると、MacでTigerVNCが開き、VNCのディスプレイ `:1` のWezTermに新しいタブが開きます。WezTermのウィンドウがなければ起動します。
+- Mac 版からの一覧取得には Linux 版のインストールは不要です。[SSH 接続先を登録](../docs/guide.md#linux-に-ssh-で接続する)すると、CLI の会話は Mac の WezTerm から SSH で再開できます。
 
 ## 構成と動作確認
 
-`~/dev/personal/SessionDesk/` にアイコンの `SessionDesk.png` と `linux/` を置きます。UbuntuのPython 3、PyQt5、WezTerm、xdg-utilsを使います。操作待ちのシステム通知には `notify-send`（`libnotify-bin`）を使います。ユーザー用の起動項目は `~/.local/share/applications/session-desk.desktop` です。
+Linux 版の GUI を使うときは、リポジトリを任意の場所にクローンします。UbuntuのPython 3、PyQt5、WezTerm、xdg-utilsを使います。操作待ちのシステム通知には `notify-send`（`libnotify-bin`）を使います。ユーザー用の起動項目は `~/.local/share/applications/session-desk.desktop` です。
 
 ```sh
-cd ~/dev/personal/SessionDesk
+cd SessionDesk
 ./linux/install.sh
 /usr/bin/python3 -B linux/sessions.py --check
 QT_QPA_PLATFORM=offscreen /usr/bin/python3 -B linux/desk.py --smoke /tmp/sessiondesk-demo.png

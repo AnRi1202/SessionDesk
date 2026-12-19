@@ -6,7 +6,7 @@ import SwiftUI
 @main
 struct SessionDesk: App {
     @NSApplicationDelegateAdaptor(DeskDelegate.self) private var delegate
-    @StateObject private var desk = Desk(remoteEnabled: UserDefaults.standard.bool(forKey:"myDesktop"),
+    @StateObject private var desk = Desk(restoreSSH:true,
                                         loadCursorUsage:ExtraUsage.cursor,
                                         bodySearchAvailable:true,
                                         keepAwake:KeepAwake.system(),
@@ -410,7 +410,7 @@ struct SessionBrowser: View {
             if !bodyScope && desk.filter.showsAgents {
                 agentFilters.padding(.horizontal,24).padding(.bottom,10)
             }
-            if !bodyScope && desk.filter == .app(.grok), desk.machine != "myDesktop" {
+            if !bodyScope && desk.filter == .app(.grok), desk.machine != desk.remoteLabel {
                 grokMonitoring.padding(.horizontal,24).padding(.bottom,8)
             }
             Divider()
@@ -472,15 +472,15 @@ struct SessionBrowser: View {
                 }
                 Button("本文") { bodyScope = true }
             }.fixedSize().accessibilityLabel("表示するセッション")
-            if !bodyScope, case .app(let app) = desk.filter, desk.machine != "myDesktop" {
+            if !bodyScope, case .app(let app) = desk.filter, desk.machine != desk.remoteLabel {
                 Button { desk.open(app) } label: { Image(systemName:"arrow.up.right.square") }
                     .buttonStyle(.plain).foregroundStyle(.secondary).help("アプリを開く")
             }
             Spacer()
             if desk.remoteEnabled && !bodyScope {
                 Picker("端末",selection:$desk.machine) {
-                    ForEach(["両方","Mac","myDesktop"],id:\.self) { Text($0).tag($0) }
-                }.labelsHidden().fixedSize()
+                    ForEach(["両方","Mac",desk.remoteLabel],id:\.self) { Text($0).tag($0) }
+                }.labelsHidden().frame(maxWidth:180)
             }
             HStack(spacing:7) {
                 Image(systemName:"magnifyingglass").foregroundStyle(.secondary)
@@ -544,9 +544,9 @@ struct SessionBrowser: View {
                 Image(systemName:"magnifyingglass").font(.largeTitle)
                 Text("一致するセッションがありません")
                 Button("検索をクリア") { desk.query = "" }
-            } else if desk.machine == "myDesktop" && (desk.remoteTime == nil || desk.filter.showsAgents && desk.remoteProblem == "未接続") {
-                Text(desk.remoteProblem ?? "myDesktop に接続中…")
-            } else if case .app(let app) = desk.filter, desk.machine != "myDesktop" {
+            } else if desk.machine == desk.remoteLabel && (desk.remoteTime == nil || desk.filter.showsAgents && desk.remoteProblem == "未接続") {
+                Text(desk.remoteProblem ?? "\(desk.remoteLabel) に接続中…")
+            } else if case .app(let app) = desk.filter, desk.machine != desk.remoteLabel {
                 AppIcon(app:app,size:54)
                 Text(desk.snapshot.issues[app] ?? "対応が必要なエージェントはありません")
                 Button(app == .gravity && Launcher.application(.gravity) == nil ? "WezTerm で Antigravity を起動" : "\(app.rawValue) を開く") { desk.open(app) }

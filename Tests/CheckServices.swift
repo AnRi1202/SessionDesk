@@ -415,7 +415,7 @@ extension Check {
         check(releasedCount == 4 && !awakeDesk.sleepPreventionState.isPreventingSleep,
               "stop() 時に猶予を待たず即座にスリープ防止を解除する")
 
-        // myDesktop の実行中セッションだけでは Mac のスリープ防止を作動させない
+        // SSH の実行中セッションだけでは Mac のスリープ防止を作動させない
         let remotePayload = RemoteSnapshot(
             version:1,
             revision:String(repeating:"a",count:64),
@@ -438,11 +438,11 @@ extension Check {
             acquire:{ remoteAcquires += 1; return true },release:{},isOnACPower:{ true },
             watchPowerChanges:false
         )
-        let remoteDesk = Desk(remoteEnabled:true,stateDefaults:remoteDefaults,clock:{ fakeNow },keepAwake:remoteKeeper)
+        let remoteDesk = Desk(ssh:SSHDestination(host:"lab-box")!,stateDefaults:remoteDefaults,clock:{ fakeNow },keepAwake:remoteKeeper)
         remoteDesk.applyRemote(remotePayload,observedAt:fakeNow)
         remoteDesk.combine(at:fakeNow)
         check(remoteAcquires == 0 && !remoteDesk.sleepPreventionState.isPreventingSleep,
-              "myDesktop の実行中セッションだけでは Mac のスリープ防止を作動させない")
+              "SSH の実行中セッションだけでは Mac のスリープ防止を作動させない")
     }
 
     static func reportAndTodoChecks(root: URL) async throws {
@@ -523,7 +523,7 @@ extension Check {
         )
         check(summary.completed.count == 1 && summary.completed[0].title == "日報の集計ロジック実装","daily summary counts completed sessions")
         check(summary.waitingCount == 1 && Int(summary.waitingTotalSeconds.rounded()) == 420,"daily summary tracks waiting count and total duration")
-        check(summary.stillWorking.count == 1 && summary.stillWorking[0].machine == "myDesktop","daily summary tracks still-working sessions")
+        check(summary.stillWorking.count == 1 && summary.stillWorking[0].machine == "SSH","daily summary tracks still-working sessions")
         check(summary.errors.count == 1 && summary.errors[0].title == "ビルド失敗の調査","daily summary includes errors")
         check(summary.usageTrends.count == 1 && summary.usageTrends[0].meters.first?.firstUsed == 25 && summary.usageTrends[0].meters.first?.lastUsed == 62,
               "daily summary tracks usage progression across period")
@@ -689,8 +689,8 @@ extension Check {
               "pending AI_TODO linked to active session shows as 処理中")
         check(linkedEntries[1].status == .pending && linkedEntries[1].linkedSessionID == nil,
               "unlinked pending AI_TODO stays 待機")
-        check(linkedEntries[2].status == .done && linkedEntries[2].linkedSessionMachine == "myDesktop",
-              "completed AI_TODO links by title across myDesktop sessions")
+        check(linkedEntries[2].status == .done && linkedEntries[2].linkedSessionMachine == "SSH",
+              "completed AI_TODO links by title across SSH sessions")
         check(linkedEntries[3].status == .blocked,"blocked AI_TODO keeps できなかった status")
 
         var changedSessions = todoSessions

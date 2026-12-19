@@ -161,7 +161,7 @@ enum SlackRemote {
 
     static func capability(_ item: Session) -> Capability {
         if item.remote {
-            return Capability(approve:false,reply:false,reason:"myDesktop のセッションには " + openOnMac)
+            return Capability(approve:false,reply:false,reason:"SSH のセッションには " + openOnMac)
         }
         guard item.codexCLI || item.channel == .cli || item.channel == .cursor else {
             return Capability(approve:false,reply:false,reason:"デスクトップアプリのセッションには " + openOnMac)

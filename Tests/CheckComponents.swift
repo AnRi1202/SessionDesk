@@ -599,7 +599,7 @@ extension Check {
         var remote = sessions[0]
         remote.remote = true
         check(TerminalTitles.plan(panes:panes,owners:owners,sessions:[remote]).isEmpty,
-              "a myDesktop session never names a local tab")
+              "a remote session never names a local tab")
         let encoded = String(decoding:TerminalTitles.sequence("会話 | demo"),as:UTF8.self)
         check(encoded == "\u{1b}]1337;SetUserVar=desk_title=\(Data("会話 | demo".utf8).base64EncodedString())\u{07}",
               "the name is sent as a WezTerm user variable")

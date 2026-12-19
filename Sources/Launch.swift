@@ -2,10 +2,12 @@ import AppKit
 import ApplicationServices
 
 enum OpenError: LocalizedError {
+    case sshAliasRequired
     case usageChanged
     case invalid, missing(String), directory, profile, historyMissing, historyLoginRequired, workspaceConfirmation, terminalUnavailable
     var errorDescription: String? {
         switch self {
+        case .sshAliasRequired: "Codex のデスクトップ版には SSH の Host 別名が必要です。ユーザー名やポートを SSH 設定にまとめ、Codex と Session Desk に同じ別名を登録してください。"
         case .usageChanged: "上限が解除されたか、切り替え候補が変わりました。使用量を再確認してください。"
         case .invalid: "セッションIDを確認できません。"
         case .missing(let name): "\(name) が見つかりません。"
@@ -76,6 +78,13 @@ struct CodexResume: Equatable {
 
 extension Session {
     var resumeCommand: String? {
+        guard let command = resumeInvocation else { return nil }
+        guard remote else { return command }
+        guard let ssh else { return nil }
+        return (["ssh","-t"] + ssh.arguments + [Self.shellQuote(command)]).joined(separator:" ")
+    }
+
+    fileprivate var resumeInvocation: String? {
         let invocation: String
         let id: String
         switch channel {
@@ -108,7 +117,7 @@ extension Session {
             guard let path = Self.quotedResumePath(folder) else { return nil }
             command = "cd " + path + " && " + command
         }
-        return remote ? "ssh -t " + Remote.host + " " + Self.shellQuote(command) : command
+        return command
     }
 
     private static func quotedResumePath(_ path: String) -> String? {
@@ -132,6 +141,15 @@ struct TerminalLaunch {
          exists: (String) -> Bool = FileManager.default.isExecutableFile(atPath:)) throws {
         let terminal = Self.wezterm
         guard exists(terminal) else { throw OpenError.missing("WezTerm") }
+        if let session, session.remote {
+            guard let destination = session.ssh, session.codexCLI || session.channel == .cli || session.gravityCLI,
+                  let command = session.resumeInvocation else { throw OpenError.invalid }
+            executable = terminal
+            arguments = ["start","--new-tab","--cwd",home,"--","/usr/bin/ssh","-t",
+                         "-o","StrictHostKeyChecking=yes","-o","ForwardAgent=no","-o","ClearAllForwardings=yes"]
+                + destination.arguments + [command]
+            return
+        }
         let launchChannel = session?.channel ?? channel
         let name: String
         switch launchChannel {
@@ -815,8 +833,9 @@ enum Launcher {
     static func sessionURL(_ session: Session) -> URL? {
         guard !session.codexCLI, let url = session.channel.url(session.key) else { return nil }
         guard session.remote, session.channel == .codex else { return url }
+        guard let destination = session.ssh, destination.port == nil, !destination.host.contains("@") else { return nil }
         var route = URLComponents(url:url,resolvingAgainstBaseURL:false)
-        route?.queryItems = [URLQueryItem(name:"hostId",value:"remote-ssh-discovered:\(Remote.host)")]
+        route?.queryItems = [URLQueryItem(name:"hostId",value:"remote-ssh-discovered:\(destination.host)")]
         return route?.url
     }
 
@@ -842,9 +861,16 @@ enum Launcher {
 
     static func open(_ app: Provider, session: Session?, maxExtraInstances: Int,
                      activeAccountIDs: Set<String>) async throws {
-        if let session, session.remote, session.channel != .codex || session.codexCLI {
-            try await Remote.open(session)
-            return
+        if let session, session.remote {
+            if session.codexCLI || session.channel == .cli || session.gravityCLI {
+                try TerminalLaunch(session:session).run()
+                return
+            }
+            if session.channel != .codex {
+                try await Remote.open(session)
+                return
+            }
+            guard sessionURL(session) != nil else { throw OpenError.sshAliasRequired }
         }
         if let session, try await RunningTerminal.focus(session) { return }
         if let session, session.channel == .codex, !session.remote {

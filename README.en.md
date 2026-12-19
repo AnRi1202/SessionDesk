@@ -4,11 +4,11 @@
 
 Track Codex, Claude Code, Cursor CLI, Antigravity, and Grok Bot in one macOS window. See **which sessions need a reply, which are running, and which have finished**. Open a row to return to the original app or terminal.
 
-[Get started](#get-started) · [Check a result](#check-a-result) · [Find a session](#find-a-session) · [Data and integrations](#data-and-integrations)
+[Get started](#get-started) · [Check a result](#check-a-result) · [Find a session](#find-a-session) · [Add an SSH host](#add-an-ssh-host) · [Data and integrations](#data-and-integrations)
 
 ![Opening Recent results, comparing a test report with the original request, and archiving the result](docs/images/monitor.gif)
 
-*Both demos use the Mac app’s preview views with fictional sessions and captions in English and Japanese. The app interface is in Japanese.* [View the dashboard screenshot](docs/images/dashboard.png)
+*The demos use Mac previews with fictional sessions and hosts, with captions in English and Japanese. The app interface is in Japanese.* [View the dashboard screenshot](docs/images/dashboard.png)
 
 ## Get started
 
@@ -21,7 +21,7 @@ cd SessionDesk
 open "./Session Desk.app"
 ```
 
-The first launch shows sessions on this Mac. The second column in the demo appears when you connect a Linux machine over SSH. You can use Session Desk on one Mac without SSH or an AI monitor. Resuming a CLI session requires WezTerm and the corresponding CLI.
+The first launch shows sessions on this Mac. Resuming a CLI session requires WezTerm and the corresponding CLI. To include Linux sessions, open [**SSH 接続先…**](docs/guide.en.md#linux-over-ssh) in settings. You can register several hosts and select one at a time. The demo uses `myDesktop` as an example host name.
 
 ## Check a result
 
@@ -38,6 +38,14 @@ Press **⌘F** to search. In this demo, searching for `API` brings back the test
 ![Searching history for API, pinning the order API test session, and opening the Pinned view](docs/images/search.gif)
 
 [View the search screenshot](docs/images/history.png) · [Search and privacy](docs/guide.en.md#search-and-privacy)
+
+## Add an SSH host
+
+The Linux host needs Python 3. You can collect sessions without installing Session Desk there. Check that SSH can log in from your terminal without prompting, then open **SSH 接続先…** in the Mac app’s settings.
+
+![Test an SSH alias, add a user and port for another host, switch hosts and return to Mac-only mode](docs/images/ssh.gif)
+
+[View the settings screenshot](docs/images/ssh-settings.png) · [Connection and resume requirements](docs/guide.en.md#linux-over-ssh)
 
 ## Data and integrations
 

@@ -6,6 +6,7 @@ struct Board: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ViewState private var showLinkOffer = false
+    @ViewState private var showSSHSettings = false
     @ViewState private var linkFeedback = ""
     @ViewState private var registered = false
     @ViewState private var service: Provider?
@@ -50,7 +51,8 @@ struct Board: View {
                 case .reportSettings: ReportSettingsSheet(desk:desk)
                 }
             }
-            .handoffSheet(desk:desk,enabled:desk.sheet != .browse)
+            .sheet(isPresented:$showSSHSettings) { SSHSettings(desk:desk) }
+            .handoffSheet(desk:desk,enabled:desk.sheet != .browse && !showSSHSettings)
             .alert("Raycast から起動できるようにしますか？",isPresented:$showLinkOffer) {
                 Button("追加") {
                     UserDefaults.standard.set(true,forKey:"didOfferAppLink")
@@ -101,7 +103,7 @@ struct Board: View {
                 .accessibilityLabel("セッションを探す").help("セッションを探す ⌘F")
             ToolButton(symbol:"arrow.clockwise",tip:"今すぐ更新 ⌘R",nativeHelp:false) { Task { await desk.refresh() } }
                 .keyboardShortcut("r").disabled(desk.syncControlsDisabled)
-                .modifier(ToolbarHelp(title:"今すぐ更新 ⌘R"))
+                .modifier(ToolbarHelp(title:"今すぐ更新 ⌘R",detail:refreshHelp))
             ToolButton(symbol:"arrow.counterclockwise",tip:"同期をリセット",nativeHelp:false) { Task { await desk.resetSync() } }
                 .disabled(desk.syncControlsDisabled)
                 .accessibilityHint("取得キャッシュを作り直して再取得します")
@@ -126,11 +128,15 @@ struct Board: View {
         }.padding(.horizontal,25).padding(.top,30).padding(.bottom,11)
     }
 
+    private var refreshHelp: String {
+        desk.remoteEnabled ? "Mac と \(desk.remoteLabel) の状況を取り直す" : "Mac の状況を取り直す"
+    }
+
     var settings: some View {
         Menu {
-            Toggle("myDesktop のセッションを統合",isOn:$desk.remoteEnabled)
+            Button("SSH 接続先…") { showSSHSettings = true }
             if desk.remoteEnabled && macFraction != nil {
-                Button("Mac と myDesktop の幅を自動調整に戻す") { macFraction = nil }
+                Button("Mac と \(desk.remoteLabel) の幅を自動調整に戻す") { macFraction = nil }
             }
             Toggle("外部 AI で作業の流れをまとめる（\(desk.monitorService.label)）",isOn:$desk.useModel)
             Menu("監視 AI サービス") {
@@ -224,7 +230,8 @@ struct Board: View {
                 let remoteCount = remoteGroups.values.reduce(0) { $0 + $1.count }
                 let imbalance = Double(macCount - remoteCount) / Double(max(1,macCount + remoteCount))
                 DashboardSplit(fraction:macFraction ?? (0.5 + 0.16 * imbalance),
-                               minimumLeft:240,minimumRight:240,label:"Mac ペインの幅",onResize:{ macFraction = $0 }) {
+                               minimumLeft:240,minimumRight:240,label:"Mac と \(desk.remoteLabel) の幅",
+                               onResize:{ macFraction = $0 }) {
                     machineSessions(macGroups,remote:false)
                 } right: {
                     machineSessions(remoteGroups,remote:true)
@@ -258,13 +265,15 @@ struct Board: View {
         let problem = remote ? desk.remoteProblem : (failures.isEmpty ? nil : failures + " の取得に失敗")
         return VStack(alignment:.leading,spacing:0) {
             HStack(spacing:10) {
-                Label(remote ? "myDesktop" : "Mac",systemImage:remote ? "desktopcomputer" : "laptopcomputer")
-                    .font(.system(size:14,weight:.semibold)).accessibilityAddTraits(.isHeader)
+                let name = remote ? desk.remoteLabel : "Mac"
+                Label(name,systemImage:remote ? "desktopcomputer" : "laptopcomputer")
+                    .font(.system(size:14,weight:.semibold)).lineLimit(1).truncationMode(.middle).help(name)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer(minLength:10)
                 sourceStatus(at:time,problem:problem)
             }.padding(.horizontal,desk.remoteEnabled ? 15 : 26).padding(.top,11).padding(.bottom,5)
             if groups.values.allSatisfy(\.isEmpty) {
-                if remote && problem == "未接続" {
+                if remote && (problem == "未接続" || (problem != nil && time == nil)) {
                     machineMessage("セッションを取得できません")
                 } else if time == nil {
                     ProgressView("セッションを取得中").controlSize(.small)
@@ -554,11 +563,11 @@ struct MonitorPanel: View {
                     }
                 }.buttonStyle(.bordered).controlSize(.small)
                     .disabled(desk.syncControlsDisabled)
-                    .help("Macと接続中のmyDesktopの状況を取り直す")
+                    .help(desk.remoteEnabled ? "Mac と \(desk.remoteLabel) の状況を取り直す" : "Mac の状況を取り直す")
             }.padding(.horizontal,18).padding(.top,16).padding(.bottom,8)
             HStack(spacing:12) {
                 source("Mac",at:desk.updated,problem:sourceIssues.isEmpty ? nil : sourceIssues + " の取得に失敗")
-                if desk.remoteEnabled { source("myDesktop",at:desk.remoteTime,problem:desk.remoteProblem) }
+                if desk.remoteEnabled { source(desk.remoteLabel,at:desk.remoteTime,problem:desk.remoteProblem) }
             }.padding(.horizontal,18).padding(.bottom,10)
             pageTabs.padding(.horizontal,18).padding(.bottom,12)
             Divider()
@@ -596,7 +605,7 @@ struct MonitorPanel: View {
             Image(systemName:problem == nil ? (time == nil ? "clock" : "checkmark.circle") : "exclamationmark.circle")
                 .foregroundStyle(problem == nil ? Color.secondary : Color.orange)
                 .accessibilityHidden(true)
-            Text(name).fontWeight(.medium)
+            Text(name).fontWeight(.medium).truncationMode(.middle)
             if let problem {
                 Text(problem == "未接続" ? "未接続" : "取得エラー").foregroundStyle(Color.orange)
             } else if let time {
@@ -606,7 +615,7 @@ struct MonitorPanel: View {
                 Text("取得中")
             }
         }.font(.system(size:11)).foregroundStyle(.secondary)
-            .lineLimit(1).help(problem ?? "最終取得の状況")
+            .lineLimit(1).help(problem.map { name + " · " + $0 } ?? "\(name) の最終取得の状況")
             .accessibilityElement(children:.combine)
     }
 

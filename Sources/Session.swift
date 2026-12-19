@@ -108,6 +108,7 @@ struct Session: Identifiable, Sendable, Equatable {
     var folder = ""
     var request = ""
     var remote = false
+    var ssh: SSHDestination?
     var waitingSince: Double?
     var awaitingApproval = false
     var awaitingAnswer = false
@@ -135,7 +136,7 @@ struct Session: Identifiable, Sendable, Equatable {
     var resultKey: String { (completionAt == nil ? "update/" : "completion/") + id }
     var resultStamp: Double { (completionAt ?? updated).timeIntervalSince1970 }
     var sourceLabel: String { codexCLI ? "Codex CLI" : gravityCLI ? "Antigravity CLI" : channel.rawValue }
-    var machine: String { remote ? "myDesktop" : "Mac" }
+    var machine: String { remote ? ssh?.label ?? "SSH" : "Mac" }
     var waitingLabel: String { awaitingApproval ? "承認待ち" : awaitingAnswer ? "回答待ち" : StateTag.waiting.rawValue }
     var statusLabel: String {
         guard status == .waiting else { return status.rawValue }
@@ -147,7 +148,7 @@ struct Session: Identifiable, Sendable, Equatable {
         return accountName.map { $0 + " · " + code } ?? "ID …" + code
     }
     var origin: String { [sourceLabel, accountLabel, machine].filter { !$0.isEmpty }.joined(separator:" · ") }
-    var id: String { (remote ? "myDesktop/" : "") + channel.rawValue + "/" + key }
+    var id: String { (remote ? (ssh?.id ?? "SSH") + "/" : "") + channel.rawValue + "/" + key }
     var app: Provider { channel.app }
     var project: String { (folder as NSString).lastPathComponent }
     var isLink: Bool { channel == .chat || channel == .claudeChat }

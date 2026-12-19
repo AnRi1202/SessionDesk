@@ -191,6 +191,7 @@ struct NotificationTarget: Sendable {
     let channel: Channel
     let key: String
     let remote: Bool
+    let sshID: String?
     let codexCLI: Bool?
     let gravityCLI: Bool?
 
@@ -198,12 +199,14 @@ struct NotificationTarget: Sendable {
         channel = item.channel
         key = item.key
         remote = item.remote
+        sshID = item.remote ? item.ssh?.id : nil
         codexCLI = item.codexCLI
         gravityCLI = item.gravityCLI
     }
 
     var userInfo: [AnyHashable:Any] {
         var data: [AnyHashable:Any] = ["channel":channel.rawValue,"key":key,"remote":remote]
+        if let sshID { data["sshID"] = sshID }
         if channel == .codex { data["codexCLI"] = codexCLI }
         if channel == .gravity { data["gravityCLI"] = gravityCLI }
         return data
@@ -216,12 +219,14 @@ struct NotificationTarget: Sendable {
         self.channel = channel
         self.key = key
         self.remote = remote
+        sshID = remote ? data["sshID"] as? String : nil
+        if remote, sshID == nil { return nil }
         codexCLI = data["codexCLI"] as? Bool
         gravityCLI = data["gravityCLI"] as? Bool
     }
 
     func match(in sessions: [Session]) -> Session? {
-        sessions.first { $0.remote == remote && $0.channel == channel && $0.key.lowercased() == key.lowercased() }
+        sessions.first { $0.remote == remote && (!remote || $0.ssh?.id == sshID) && $0.channel == channel && $0.key.lowercased() == key.lowercased() }
     }
 }
 

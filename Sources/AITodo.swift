@@ -1,7 +1,7 @@
 import Foundation
 
 // ~/Documents/obsidian/planning/AI_TODO.md を読み取り専用で解析し、
-// Mac・myDesktop のセッション一覧と紐づけて表示用データを組み立てる。
+// Mac・SSH のセッション一覧と紐づけて表示用データを組み立てる。
 
 enum AITodoRawState: String, Codable, Equatable, Sendable {
     case pending

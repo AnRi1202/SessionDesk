@@ -38,7 +38,7 @@ async function request(path, action) {
 }
 const get = (path) => request(path);
 const action = (name, fields = {}) => request("/api/action", { action: name, ...fields });
-const hostNames = ["Mac", "myDesktop"];
+const hostNames = ["Mac", "SSH"];
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const statusClasses = ["waiting", "working", "review", "unread", "history"];
 const statusIcons = ["♧", "◌", "△", "▤", "◷"];
@@ -234,7 +234,7 @@ function renderList(animate = false) {
     const source = sources[name] || {};
     machine.hidden =
       (!!host && name !== host) ||
-      (name === "myDesktop" && source.notice === "設定で無効");
+      (name === "SSH" && source.notice === "設定で無効");
     if (machine.hidden) {
       machine.querySelector(".machinebody").replaceChildren();
       continue;
@@ -611,7 +611,7 @@ async function showDetail(row, enter) {
     el("relatedItems").replaceChildren(...detail.related.map((item) => {
       const button = node("button", "eventRow", item.title);
       button.onclick = () => {
-        showDetail({ ...item, host: item.id.startsWith("myDesktop/") ? "myDesktop" : "Mac" }, true);
+        showDetail({ ...item, host: item.remote ? "SSH" : "Mac" }, true);
         renderList();
       };
       return button;
@@ -696,7 +696,7 @@ async function refresh(force = false) {
       }
     }
     monitorState = data.monitor;
-    if (!settings.remote && host === "myDesktop") selectHost("");
+    if (!settings.remote && host === "SSH") selectHost("");
     el("connection").hidden = true;
     renderMeters();
     renderServiceFilter();
@@ -1055,7 +1055,7 @@ renderEditor();
 
 const macSplit = node("div", "machineSplit");
 macSplit.setAttribute("role", "separator");
-macSplit.setAttribute("aria-label", "Mac と myDesktop の幅");
+macSplit.setAttribute("aria-label", "Mac と SSH の幅");
 macSplit.setAttribute("aria-orientation", "vertical");
 macSplit.setAttribute("aria-valuemin", "30");
 macSplit.setAttribute("aria-valuemax", "70");
@@ -1070,7 +1070,7 @@ function readMacWidth() {
 function applyMacWidth() {
   const target = el("list");
   const machine = target.querySelector('[data-machine="Mac"]');
-  const remote = target.querySelector('[data-machine="myDesktop"]');
+  const remote = target.querySelector('[data-machine="SSH"]');
   if (!machine || !remote) return;
   if (!macSplit.isConnected) target.insertBefore(macSplit, remote);
   macSplit.hidden = machine.hidden || remote.hidden;
@@ -1147,7 +1147,7 @@ el("autoWidth").onclick = () => {
   macWidth = null;
   try { localStorage.removeItem("sessiondesk.macWidth"); } catch {}
   applyMacWidth();
-  feedback("Mac と myDesktop の幅を自動調整に戻しました");
+  feedback("Mac と SSH の幅を自動調整に戻しました");
 };
 el("grokPermission").onclick = () => run("grokPermission", {}, el("grokPermission"));
 el("registerRaycast").onclick = async () => {

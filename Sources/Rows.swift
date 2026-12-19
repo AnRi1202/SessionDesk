@@ -50,6 +50,9 @@ struct SessionRow: View {
     }
 
     private var openTitle: String {
+        if item.remote && (item.codexCLI || item.channel == .cli || item.gravityCLI) {
+            return "WezTerm から \(item.machine) に SSH で接続して再開"
+        }
         if item.remote && item.channel == .codex { return "Mac の ChatGPT で開く" }
         return "\(item.origin) で開く"
     }

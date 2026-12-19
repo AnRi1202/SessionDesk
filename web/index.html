@@ -63,8 +63,8 @@
             <div id="hostFilter" aria-label="端末">
               <button data-host="" aria-pressed="true">両方</button>
               <button data-host="Mac" aria-pressed="false">Mac</button>
-              <button data-host="myDesktop" aria-pressed="false">
-                myDesktop
+              <button data-host="SSH" aria-pressed="false">
+                SSH
               </button>
             </div>
           </div>
@@ -201,7 +201,7 @@
     <dialog id="settingsDialog" class="deskDialog" aria-labelledby="settingsTitle">
       <h2 id="settingsTitle">設定</h2>
       <div class="settingFields">
-        <label><input type="checkbox" data-setting="remote" /> myDesktop のセッションを統合</label>
+        <label><input type="checkbox" data-setting="remote" /> Mac 版で選択した SSH 接続先を表示</label>
         <label><input type="checkbox" data-setting="ai" /> 外部 AI（Claude / ChatGPT）で作業の流れをまとめる</label>
         <label for="monitorService">監視 AI サービス
           <select id="monitorService">
@@ -213,7 +213,7 @@
         <form id="unreadSettings"><label for="unreadHours">最近の結果の表示期間（時間）</label>
           <input id="unreadHours" type="number" min="1" max="168" required /><button type="submit">適用</button>
         </form>
-        <button id="autoWidth" type="button">Mac と myDesktop の幅を自動調整に戻す</button>
+        <button id="autoWidth" type="button">Mac と SSH の幅を自動調整に戻す</button>
         <button id="grokPermission" type="button" hidden>Grok Bot のアクセシビリティを許可</button>
         <button id="addLink" type="button">会話リンクを追加</button>
         <button id="registerRaycast" type="button">Raycast 用に追加</button>

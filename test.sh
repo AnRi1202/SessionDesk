@@ -8,7 +8,7 @@ mkdir -p "$CACHE" "$MODULE_CACHE"
 BIN="$CACHE/sessiondesk-check"
 
 sources=(
-    Sources/{ActivityLog,AITodo,Reports,GitInsight,LoopDetector,Accounts,Handoff,Database,SearchIndex,Session,SessionAlerts,Scanner,GrokSidebar,Monitoring,Launch,Topics,Store,AppLink,Remote,Usage,ExtraUsage,TerminalTitles,HookEvent,Hooks,HookInstaller,Subagents,KeepAwake}.swift
+    Sources/{ActivityLog,AITodo,Reports,GitInsight,LoopDetector,Accounts,Handoff,Database,SearchIndex,Session,SSHDestination,SessionAlerts,Scanner,GrokSidebar,Monitoring,Launch,Topics,Store,AppLink,Remote,Usage,ExtraUsage,TerminalTitles,HookEvent,Hooks,HookInstaller,Subagents,KeepAwake}.swift
     Sources/SlackBridge.swift
     Tests/Check*.swift
 )

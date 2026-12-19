@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 cache="${SESSION_DESK_CACHE_DIR:-$PWD/.build-cache}/web"
 module_cache="${SESSION_DESK_MODULE_CACHE:-${TMPDIR:-/tmp}/sessiondesk-module-cache}"
 mkdir -p "$cache" "$module_cache"
-sources=(Sources/{Accounts,Handoff,Database,SearchIndex,Session,Scanner,GrokSidebar,Launch,Remote,Usage,ExtraUsage,Topics,Monitoring,SessionAlerts,Store,AppLink,HookEvent,Hooks,Subagents,KeepAwake,GitInsight,LoopDetector,ActivityLog,AITodo,Reports}.swift web/Collector.swift)
+sources=(Sources/{Accounts,Handoff,Database,SearchIndex,Session,SSHDestination,Scanner,GrokSidebar,Launch,Remote,Usage,ExtraUsage,Topics,Monitoring,SessionAlerts,Store,AppLink,HookEvent,Hooks,Subagents,KeepAwake,GitInsight,LoopDetector,ActivityLog,AITodo,Reports}.swift web/Collector.swift)
 collector="$cache/collector"
 
 needs_build=0

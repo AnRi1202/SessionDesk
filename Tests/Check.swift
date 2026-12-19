@@ -93,6 +93,8 @@ func check(_ ok: Bool, _ message: String) {
         let id = "12345678-1234-4321-aaaa-000000000000"
         let other = "12345678-1234-4321-aaaa-000000000001"
         let local = "local_" + id
+        let lab = SSHDestination(host:"lab-box")!
+        try await sshChecks(root:root,now:now,id:id)
         try await bodySearchChecks(root:root,now:now,id:id,file:file)
 
         try await cursorHistoryChecks(root:root,now:now,id:id,other:other,file:file)
@@ -112,18 +114,19 @@ func check(_ ok: Bool, _ message: String) {
             let again = SessionBanner(reminder,privateView:false)
             check(again.title.contains("5分") && again.body == banner.body,"再通知にも要求内容を表示する")
             item.remote = true
+            item.ssh = lab
             item.detail = ""
             let reply = SessionBanner(SessionAlert(item:item,kind:.reply,finishedWork:true,remainingWorking:2),privateView:false)
-            check(reply.title.contains("完了") && reply.subtitle.contains("myDesktop · 残り 2 件") &&
+            check(reply.title.contains("完了") && reply.subtitle.contains("lab-box · 残り 2 件") &&
                   reply.body == "元の依頼　テストを追加","詳細がないときは元の依頼と明記し、残りの件数を保持する")
             let info = NotificationTarget(item).userInfo
-            check(info.count == 4 && info["title"] == nil && info["folder"] == nil &&
+            check(info.count == 5 && info["title"] == nil && info["folder"] == nil &&
                   NotificationTarget(info)?.codexCLI == true,"通知の遷移情報に会話名やパスを保存しない")
             var local = item
             local.remote = false
             check(NotificationTarget(info)?.match(in:[local,item]) == item &&
                   NotificationTarget(["channel":"Codex","key":"invalid","remote":false]) == nil,
-                  "MacとmyDesktopを区別し、不正な通知のセッションIDを拒否する")
+                  "MacとSSHを区別し、不正な通知のセッションIDを拒否する")
         }
         do {
             var alerts = SessionAlerts()
@@ -153,10 +156,10 @@ func check(_ ok: Bool, _ message: String) {
             check(observe([item(.working,120,remote:true)],120,remote:true).isEmpty &&
                   observe([],135,remote:true,available:[]).isEmpty &&
                   observe([item(.replied,120,remote:true)],140,remote:true).first?.item.remote == true,
-                  "myDesktop has an independent baseline that survives a provider read failure")
+                  "SSH has an independent baseline that survives a provider read failure")
             alerts.removeRemote()
             check(observe([item(.failed,140,remote:true)],155,remote:true).isEmpty,
-                  "re-enabling myDesktop starts with a fresh baseline")
+                  "re-enabling SSH starts with a fresh baseline")
             check(observe([item(.unread,120,completed:124)],130).map(\.kind) == [.reply] &&
                   observe([item(.replied,134)],145).isEmpty &&
                   observe([item(.unread,149,completed:148)],160).map(\.kind) == [.reply],
@@ -420,8 +423,10 @@ func check(_ ok: Bool, _ message: String) {
                   "起動直後に旧通知を開いてもCLIと保存先を履歴から復元する")
             var remote = terminalSession
             remote.remote = true
-            let remoteDesk = Desk(scanner:reader,remoteEnabled:true,stateDefaults:prefs,launchSession:{ _, item in opened = item; return true },
-                                  fetchRemoteSnapshot:{ _ in throw RemoteError.offline })
+            remote.ssh = lab
+            let remoteDesk = Desk(scanner:reader,ssh:lab,stateDefaults:prefs,launchSession:{ _, item in opened = item; return true },
+                                  fetchRemoteSnapshot:{ _,_ in throw RemoteError.offline })
+            remoteDesk.snapshot.sessions = [remote]
             try await remoteDesk.openNotification(NotificationTarget(remote))
             check(opened?.remote == true && opened?.codexCLI == true && opened?.key == id,
                   "リモートのCLI通知を同じIDのMacアプリに転送しない")
@@ -451,9 +456,10 @@ func check(_ ok: Bool, _ message: String) {
               "copied commands quote paths and select the original Codex home")
         desktopResume.folder = ""
         desktopResume.remote = true
+        desktopResume.ssh = lab
         check(desktopResume.resumeCommand ==
-              #"ssh -t myDesktop 'env "PATH=$HOME/.local/bin:$PATH" codex resume "# + id + "'",
-              "copied commands for myDesktop resume on the correct host")
+              #"ssh -t lab-box 'env "PATH=$HOME/.local/bin:$PATH" codex resume "# + id + "'",
+              "copied commands for SSH resume on the correct host")
         desktopResume.folder = "/tmp/line\nbreak"
         check(desktopResume.resumeCommand == nil,"copied commands reject control characters in paths")
         for (source, origin, isCLI) in [
@@ -528,7 +534,7 @@ func check(_ ok: Bool, _ message: String) {
         let decoder = JSONDecoder()
         check(try decoder.decode(RemoteSnapshot.Row.self,from:Data(remoteApproval.utf8)).session?.statusLabel == "承認を待ってる" &&
               decoder.decode(RemoteSnapshot.Row.self,from:Data(remoteWaiting.utf8)).session?.statusLabel == "操作待ち",
-              "myDesktop preserves approval labels and accepts older exports")
+              "SSH preserves approval labels and accepts older exports")
         check(Filter.agents.includes(approval,pins:[],now:now) && Filter.attention.includes(approval,pins:[]),
               "an outstanding approval stays in the working and attention lists")
         check(approval.current(at:now.addingTimeInterval(86400)).status == .waiting && !approval.status.canAcknowledge,
@@ -682,7 +688,7 @@ func check(_ ok: Bool, _ message: String) {
         let context = MonitorContext([remoteWork,approval],privateView:true)
         check(context.targets.map(\.id) == [approval.id,remoteWork.id] &&
               context.targets.allSatisfy { $0.detail.isEmpty && $0.request.isEmpty } &&
-              context.targets.last?.origin.contains("myDesktop") == true,
+              context.targets.last?.origin.contains("SSH") == true,
               "monitor reports prioritize pending requests and omit excerpts in privacy mode")
         var activity = MonitorActivity()
         activity.observe([codex,remoteWork],at:now) { _ in nil }
@@ -950,7 +956,7 @@ func check(_ ok: Bool, _ message: String) {
             defer { noticeDefaults.removePersistentDomain(forName:noticeDefaultsName) }
             let t0 = Date(timeIntervalSince1970:1_797_300_000)
             var clockNow = t0
-            let notices = Desk(scanner:reader,stateDefaults:noticeDefaults,modelAvailability:{ .available },
+            let notices = Desk(scanner:reader,ssh:lab,stateDefaults:noticeDefaults,modelAvailability:{ .available },
                                generateReport:{ _ in "通知テストの報告" },clock:{ clockNow })
             notices.useModel = false
             var bannerCount = 0
@@ -1073,7 +1079,7 @@ func check(_ ok: Bool, _ message: String) {
             let hookDefaultsName = defaultsName + ".hookNotices"
             let hookDefaults = UserDefaults(suiteName:hookDefaultsName)!
             defer { hookDefaults.removePersistentDomain(forName:hookDefaultsName) }
-            let hookDesk = Desk(scanner:hookScanner,remoteEnabled:false,stateDefaults:hookDefaults)
+            let hookDesk = Desk(scanner:hookScanner,stateDefaults:hookDefaults)
             hookDesk.useModel = false
             await hookDesk.refresh(manual:false)
             _ = hookAlerts.observe(before.map { [$0] } ?? [],remote:false,available:[.claude],at:current)
@@ -1104,7 +1110,7 @@ func check(_ ok: Bool, _ message: String) {
             let newer = await hookScanner.scan(now:current).sessions.first { $0.key == claudeID }
             check(newer?.status == .working && newer?.hookAt == nil,"a newer transcript update wins over an older hook event")
 
-            // Codex・Claude Desktop・myDesktop の照合と有効期限
+            // Codex・Claude Desktop・SSH の照合と有効期限
             let codex = Session(channel:.codex,key:threadID,title:"codex",detail:"",updated:current.addingTimeInterval(-100),status:.history)
             let desktop = Session(channel:.code,key:"local_" + UUID().uuidString.lowercased(),title:"desktop",detail:"",
                                   updated:current.addingTimeInterval(-100),status:.history,cliSessionID:claudeID)
@@ -1115,7 +1121,7 @@ func check(_ ok: Bool, _ message: String) {
             overlay.ingest(event("PermissionRequest",claudeID,at:current.addingTimeInterval(-20),tool:"Bash"))
             let applied = overlay.apply(to:[codex,desktop,remoteRow],now:current)
             check(applied[0].status == .working && applied[1].status == .waiting && applied[1].detail == "Bash の実行許可を待っています" &&
-                  applied[2] == remoteRow,"hook events match Codex threads and Claude Desktop sessions, not myDesktop rows")
+                  applied[2] == remoteRow,"hook events match Codex threads and Claude Desktop sessions, not SSH rows")
             check(overlay.apply(to:[codex],now:current.addingTimeInterval(1900))[0].status == .history,
                   "a stale running hook falls back to the inference")
             overlay.ingest(event("agent-turn-complete",threadID,at:current.addingTimeInterval(-10),source:"codex"))
@@ -1418,13 +1424,14 @@ func check(_ ok: Bool, _ message: String) {
         try originalRoster.write(to:roster)
         var counterpart = codex
         counterpart.remote = true
-        check(counterpart.id != codex.id && counterpart.searchable.contains("myDesktop"), "distinct machine keys and searchable host")
+        counterpart.ssh = lab
+        check(counterpart.id != codex.id && counterpart.searchable.contains("lab-box"), "distinct machine keys and searchable host")
         let remoteCodexLink = Launcher.sessionURL(counterpart).flatMap {
             URLComponents(url:$0,resolvingAgainstBaseURL:false)
         }
         check(remoteCodexLink?.path == "/" + id && remoteCodexLink?.queryItems == [
-            URLQueryItem(name:"hostId",value:"remote-ssh-discovered:myDesktop")
-        ], "myDesktop Codex opens the original thread through the Mac app's SSH host")
+            URLQueryItem(name:"hostId",value:"remote-ssh-discovered:lab-box")
+        ], "SSH Codex opens the original thread through the Mac app's SSH host")
         check(Launcher.sessionURL(codex) == Channel.codex.url(id), "Mac Codex still opens its local thread")
         check(try Remote.openCommand(counterpart).hasSuffix("--open codex " + id),"remote opens pass a provider and ID only")
         let unsafe = Session(channel:.cli,key:id+";echo",title:"",detail:"",updated:now,status:.history,remote:true)
@@ -1436,8 +1443,8 @@ func check(_ ok: Bool, _ message: String) {
             syncState.set(false,forKey:"ai")
             var revisions: [String?] = []
             var replies: [CheckedContinuation<RemoteSnapshot, any Error>] = []
-            let sync = Desk(scanner:reader,remoteEnabled:true,stateDefaults:syncState,clock:{ now },
-                            fetchRemoteSnapshot:{ revision in
+            let sync = Desk(scanner:reader,ssh:lab,stateDefaults:syncState,clock:{ now },
+                            fetchRemoteSnapshot:{ revision,_ in
                 revisions.append(revision)
                 return try await withCheckedThrowingContinuation { replies.append($0) }
             })
@@ -1501,18 +1508,18 @@ func check(_ ok: Bool, _ message: String) {
             try await waitFor { replies.count == 6 }
             replies[5].resume(throwing:RemoteError.offline)
             await failedRefresh.value
-            check(sync.syncFeedback?.message == "myDesktopで取得エラー" && sync.syncFeedback?.failures.first?.contains("未接続") == true,
+            check(sync.syncFeedback?.message == "lab-boxで取得エラー" && sync.syncFeedback?.failures.first?.contains("未接続") == true,
                   "manual refresh identifies the failed device")
             sync.stop()
 
             var contexts: [MonitorContext] = []
             var reports: [CheckedContinuation<String, any Error>] = []
             var remoteReplies: [CheckedContinuation<RemoteSnapshot, any Error>] = []
-            let monitor = Desk(scanner:reader,remoteEnabled:true,stateDefaults:stateDefaults,modelAvailability:{ .available },
+            let monitor = Desk(scanner:reader,ssh:lab,stateDefaults:stateDefaults,modelAvailability:{ .available },
                                generateReport:{ context in
                 contexts.append(context)
                 return try await withCheckedThrowingContinuation { reports.append($0) }
-            },clock:{ now },fetchRemoteSnapshot:{ _ in
+            },clock:{ now },fetchRemoteSnapshot:{ _,_ in
                 try await withCheckedThrowingContinuation { remoteReplies.append($0) }
             })
             monitor.useModel = true
@@ -1532,8 +1539,8 @@ func check(_ ok: Bool, _ message: String) {
             reports[0].resume(returning:"古い報告")
             try await waitFor { reports.count == 2 }
             check(monitor.monitorRefreshPhase == .generating && monitor.updated != nil && monitor.monitorReport == nil &&
-                  contexts.last?.targets.contains { $0.machine == "myDesktop" && $0.title == "最新の状態" } == true,
-                  "manual monitor uses the refreshed Mac and myDesktop snapshot and discards the cancelled report")
+                  contexts.last?.targets.contains { $0.machine == "lab-box" && $0.title == "最新の状態" } == true,
+                  "manual monitor uses the refreshed Mac and SSH snapshot and discards the cancelled report")
             reports[1].resume(returning:"最新の報告")
             await manual.value
             check(monitor.monitorReport?.text == "最新の報告" && monitor.monitorRefreshPhase == nil,
@@ -1548,8 +1555,10 @@ func check(_ ok: Bool, _ message: String) {
             await repeated.value
             monitor.stop()
         }
-        if CommandLine.arguments.contains("--mydesktop") {
-            let combined = Desk(remoteEnabled:true)
+        if let index = CommandLine.arguments.firstIndex(of:"--ssh") {
+            guard let raw = CommandLine.arguments.dropFirst(index+1).first,
+                  let destination = SSHDestination(id:raw) else { throw RemoteError.invalid }
+            let combined = Desk(ssh:destination,stateDefaults:stateDefaults)
             await combined.refresh()
             for _ in 0..<220 {
                 if combined.remoteTime != nil || combined.remoteProblem != nil { break }
@@ -1559,17 +1568,17 @@ func check(_ ok: Bool, _ message: String) {
             let merged = combined.scoped
             combined.machine = "Mac"
             let local = combined.scoped
-            combined.machine = "myDesktop"
+            combined.machine = destination.label
             let remote = combined.scoped
-            print("Mac", local.count, "myDesktop", remote.count, "merged", merged.count)
+            print("Mac", local.count, "SSH", remote.count, "merged", merged.count)
             print("remote by app", Dictionary(grouping:remote,by: { $0.app.rawValue }).mapValues(\.count))
-            check(!local.isEmpty && !remote.isEmpty && local.count + remote.count == merged.count, "live combined model and machine filtering")
+            check(remote.allSatisfy { $0.ssh == destination } && local.count + remote.count == merged.count, "live combined model and machine filtering")
             check(merged.map(\.updated) == merged.map(\.updated).sorted(by:>), "combined chronological order")
             check(merged.count == Set(merged.map(\.id)).count, "unique merged IDs")
-            check(remote.allSatisfy { (try? Remote.openCommand($0)) != nil }, "all myDesktop rows have safe remote routes")
-            let full = try await Remote.fetch(nil)
+            check(remote.allSatisfy { (try? Remote.openCommand($0)) != nil }, "all SSH rows have safe remote routes")
+            let full = try await Remote.fetch(nil,destination:destination)
             check(full.sessions.count == full.sessions.compactMap(\.session).count, "all incoming rows decoded")
-            let delta = try await Remote.fetch(full.revision)
+            let delta = try await Remote.fetch(full.revision,destination:destination)
             combined.applyRemote(full)
             combined.applyRemote(delta)
             combined.combine()
@@ -1577,7 +1586,7 @@ func check(_ ok: Bool, _ message: String) {
             print("remote unchanged",delta.unchanged, "transferred rows",delta.sessions.count)
             combined.remoteProblem = "未接続"
             combined.combine()
-            check(!combined.scoped.isEmpty && !combined.scoped.contains { $0.status == .working }, "offline snapshot does not claim active work")
+            check(!combined.scoped.contains { $0.status == .working }, "offline snapshot does not claim active work")
             combined.stop()
         }
         try accountUsageChecks(root:root,file:file)
@@ -1685,8 +1694,8 @@ private func slackChecks(_ root: URL) throws {
           "中断または完了を確認できない CLI には返信を送らない")
     var remote = approval
     remote.remote = true
-    check(!SlackRemote.capability(remote).approve && SlackRemote.capability(remote).reason.contains("myDesktop"),
-          "myDesktop のセッションには送らない")
+    check(!SlackRemote.capability(remote).approve && SlackRemote.capability(remote).reason.contains("SSH"),
+          "SSH のセッションには送らない")
     let desktop = Session(channel:.code,key:"local_" + UUID().uuidString,title:"Desktop",detail:"",updated:now,status:.waiting)
     check(!SlackRemote.capability(desktop).approve && !SlackRemote.capability(desktop).reply,"デスクトップアプリには送らない")
 

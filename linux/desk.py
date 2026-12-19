@@ -252,7 +252,7 @@ class Row(QStyledItemDelegate):
 class Desk(QWidget):
     def __init__(self,settings=None):
         super().__init__()
-        self.setWindowTitle("Session Desk · myDesktop")
+        self.setWindowTitle("Session Desk · Linux")
         self.setWindowIcon(QIcon(str(ICON)))
         self.setMinimumSize(870,580)
         self.resize(1110,730)
@@ -445,7 +445,7 @@ class Desk(QWidget):
                                    if key not in received and source(r) in data["issues"]]
         self.raw_rows = sessions
         self.update_rows()
-        self.stamp.setText("myDesktop   " + time.strftime("%H:%M:%S") + " 更新" +
+        self.stamp.setText("Linux   " + time.strftime("%H:%M:%S") + " 更新" +
                            ("\n取得失敗  " + ", ".join(data["issues"]) if data["issues"] else ""))
         self.show_usage(data.get("usage", []))
         self.requests = {identity(r):r for r in self.rows if r["status"] == WAITING}

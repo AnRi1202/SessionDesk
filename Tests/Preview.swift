@@ -7,10 +7,29 @@ import ImageIO
         let idle = CommandLine.arguments.contains("--idle")
         let fallback = CommandLine.arguments.contains("--fallback")
         let defaults = UserDefaults(suiteName:"SessionDesk.Preview." + UUID().uuidString)!
-        let d = Desk(remoteEnabled:true,stateDefaults:defaults,
+        let demoSSH = SSHDestination(host:"lab-box")!
+        if CommandLine.arguments.contains("--ssh-settings") {
+            let app = NSApplication.shared
+            app.setActivationPolicy(.prohibited)
+            SSHRegistry.save([demoSSH,SSHDestination(host:"dev@build-box",port:"2222")!],active:demoSSH,to:defaults)
+            let desk = Desk(restoreSSH:true,stateDefaults:defaults)
+            desk.remoteTime = Date()
+            let host = NSHostingView(rootView:SSHSettings(desk:desk).background(Color(nsColor:.windowBackgroundColor)))
+            let size = host.fittingSize
+            let window = NSWindow(contentRect:NSRect(origin:.zero,size:size),styleMask:.borderless,backing:.buffered,defer:false)
+            window.contentView = host
+            window.layoutIfNeeded()
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for:.milliseconds(200))
+            let bitmap = host.bitmapImageRepForCachingDisplay(in:host.bounds)!
+            host.cacheDisplay(in:host.bounds,to:bitmap)
+            try bitmap.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:CommandLine.arguments[1]))
+            return
+        }
+        let d = Desk(ssh:demoSSH,stateDefaults:defaults,
                      modelAvailability:{ fallback ? .unavailable(.modelNotReady) : .available },
                      generateReport:{ _ in
-                         "Macではアプリの実装、myDesktopでは評価ボードの測定条件の検討が進んでいます。合成結果の比較は基準クロックの指定を待っています。"
+                         "Macではアプリの実装、lab-boxでは評価ボードの測定条件の検討が進んでいます。合成結果の比較は基準クロックの指定を待っています。"
                      },launchSession:{ _, _ in true },generateAnswer:{ _, _, _ in
                          "合成結果の比較に使う基準クロックを先に決めると、待ち状態の作業を再開できます。評価ボードの検討は並行して進んでいます。"
                      })
@@ -19,10 +38,10 @@ import ImageIO
         d.remoteTime = now
         d.snapshot.sessions = [
             Session(channel:.codex,key:"demo1",title:"セッション管理アプリの実装",detail:"複数のサービスの実行状況を集約しています。",updated:now,status:.working,folder:"/dev/SessionDesk",accountID:"workspace-1cf849"),
-            Session(channel:.grok,key:"demo2",title:"論文ウォッチ",detail:"定期実行を有効にするための承認が必要です。",updated:now.addingTimeInterval(-130),status:.waiting,remote:true,awaitingApproval:true),
+            Session(channel:.grok,key:"demo2",title:"論文ウォッチ",detail:"定期実行を有効にするための承認が必要です。",updated:now.addingTimeInterval(-130),status:.waiting,remote:true,ssh:demoSSH,awaitingApproval:true),
             Session(channel:.codex,key:"demo3",title:"合成結果の比較",detail:"比較に使う基準クロックをどちらにしますか？",updated:now.addingTimeInterval(-2400),status:.waiting,folder:"/dev/synthesis",awaitingAnswer:true,accountID:"workspace-1cf849"),
-            Session(channel:.codex,key:"demo4",title:"評価ボードのシミュレーション",detail:"入力周波数を変えて測定条件を確認しています。",updated:now.addingTimeInterval(-180),status:.working,folder:"/dev/bench",remote:true,accountID:"workspace-db33a7"),
-            Session(channel:.codex,key:"00000000-0000-4000-8000-000000000005",title:"スライドの構成確認",detail:"発表時間に合わせて実験条件を1ページにまとめました。\n\n冒頭に評価の目的を置き、次にクロック条件と測定手順を並べています。各条件で取る指標は、スループットと消費電力です。\n\n計測が終わったら、3枚目のグラフを実測値に差し替えてください。",updated:now.addingTimeInterval(-3600),status:.unread,folder:"/dev/slides",request:"発表が5分なので、実験条件を1枚で説明できる構成にしてください。測定値を入れる場所も残してください。",remote:true,completionAt:now.addingTimeInterval(-3600)),
+            Session(channel:.codex,key:"demo4",title:"評価ボードのシミュレーション",detail:"入力周波数を変えて測定条件を確認しています。",updated:now.addingTimeInterval(-180),status:.working,folder:"/dev/bench",remote:true,ssh:demoSSH,accountID:"workspace-db33a7"),
+            Session(channel:.codex,key:"00000000-0000-4000-8000-000000000005",title:"スライドの構成確認",detail:"発表時間に合わせて実験条件を1ページにまとめました。\n\n冒頭に評価の目的を置き、次にクロック条件と測定手順を並べています。各条件で取る指標は、スループットと消費電力です。\n\n計測が終わったら、3枚目のグラフを実測値に差し替えてください。",updated:now.addingTimeInterval(-3600),status:.unread,folder:"/dev/slides",request:"発表が5分なので、実験条件を1枚で説明できる構成にしてください。測定値を入れる場所も残してください。",remote:true,ssh:demoSSH,completionAt:now.addingTimeInterval(-3600)),
             Session(channel:.code,key:"demo6",title:"合成条件を確認",detail:"ライブラリの指定を確認してください。",updated:now.addingTimeInterval(-4200),status:.check,folder:"/dev/synthesis")
         ]
         d.snapshot.sessions.append(Session(channel:.cursor,key:"demo-cursor",title:"変更した回路のテストを実行",detail:"テストを確認中",updated:now.addingTimeInterval(-45),status:.working,folder:"/dev/circuit"))

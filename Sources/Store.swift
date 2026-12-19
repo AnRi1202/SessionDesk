@@ -36,12 +36,12 @@ final class Desk: ObservableObject {
     static let autoReportInterval: TimeInterval = 300
     static let failedReportRetryDelay: TimeInterval = 30
     let scanner: Scanner
-    init(scanner: Scanner = Scanner(), remoteEnabled: Bool = false, stateDefaults: UserDefaults = .standard,
+    init(scanner: Scanner = Scanner(), ssh: SSHDestination? = nil, restoreSSH: Bool = false, stateDefaults: UserDefaults = .standard,
          modelAvailability: (() -> SystemLanguageModel.Availability)? = nil,
          generateReport: (@MainActor (MonitorContext) async throws -> String)? = nil,
          launchSession: (@MainActor (Provider, Session?) async throws -> Bool)? = nil,
          clock: @escaping () -> Date = Date.init,
-         fetchRemoteSnapshot: @escaping @MainActor (String?) async throws -> RemoteSnapshot = { try await Remote.fetch($0) },
+         fetchRemoteSnapshot: @escaping @MainActor (String?, SSHDestination) async throws -> RemoteSnapshot = { try await Remote.fetch($0,destination:$1) },
          generateAnswer: (@MainActor (MonitorContext, String, [MonitorMessage]) async throws -> String)? = nil,
          loadCursorUsage: (@Sendable () -> Quota)? = nil,
          bodySearchAvailable: Bool = false,
@@ -53,7 +53,9 @@ final class Desk: ObservableObject {
         searchIndex = SearchIndex(home:scanner.home)
         bodyIndexEnabled = bodySearchAvailable && (stateDefaults.object(forKey:"bodyIndexEnabled") as? Bool ?? true)
         self.scanner = scanner
-        self.remoteEnabled = remoteEnabled
+        let registry = SSHRegistry(defaults:stateDefaults)
+        sshDestinations = ssh.map { [$0] } ?? registry.destinations
+        activeSSH = ssh ?? (restoreSSH ? registry.active : nil)
         self.stateDefaults = stateDefaults
         self.customModelAvailability = modelAvailability
         self.customGenerateReport = generateReport
@@ -104,24 +106,48 @@ final class Desk: ObservableObject {
         }
     }
 
-    @Published var remoteEnabled: Bool {
-        didSet {
-            stateDefaults.set(remoteEnabled,forKey:"myDesktop")
-            remoteTask?.cancel()
-            remoteTask = nil
-            if remoteEnabled {
-                fetchRemote()
-            } else {
-                machine = "両方"
-                remoteSessions.removeAll()
-                sessionAlerts.removeRemote()
-                revision = nil
-                remoteTime = nil
-                remoteProblem = nil
-                combine()
-            }
+    @Published private(set) var sshDestinations: [SSHDestination]
+    @Published private(set) var activeSSH: SSHDestination?
+    var persistsSSH = true
+    var remoteEnabled: Bool { activeSSH != nil }
+    var remoteLabel: String { activeSSH?.label ?? "SSH" }
+
+    func saveSSH(_ destination: SSHDestination, replacing previous: SSHDestination? = nil) {
+        if let previous, previous != destination {
+            sshDestinations.removeAll { $0 == previous }
         }
+        if !sshDestinations.contains(destination) { sshDestinations.append(destination) }
+        selectSSH(destination)
     }
+
+    func removeSSH(_ destination: SSHDestination) {
+        sshDestinations.removeAll { $0 == destination }
+        selectSSH(activeSSH == destination ? nil : activeSSH)
+    }
+
+    func selectSSH(_ destination: SSHDestination?) {
+        if let destination, !sshDestinations.contains(destination) { return }
+        if persistsSSH { SSHRegistry.save(sshDestinations,active:destination,to:stateDefaults) }
+        guard destination != activeSSH else {
+            if remoteProblem != nil { fetchRemote(full:true) }
+            return
+        }
+        remoteTask?.cancel()
+        remoteTask = nil
+        activeSSH = destination
+        machine = "両方"
+        remoteSessions.removeAll()
+        remoteUnavailableProviders.removeAll()
+        sessionAlerts.removeRemote()
+        revision = nil
+        remoteTime = nil
+        remoteProblem = nil
+        syncFeedback = nil
+        resetReport()
+        combine()
+        fetchRemote(full:true)
+    }
+
     let searchIndex: SearchIndex
     @Published var indexProgress = "索引の準備中"
     @Published var bodyIndexEnabled: Bool {
@@ -201,13 +227,14 @@ final class Desk: ObservableObject {
     }
 
     func fetchRemote(full: Bool = false) {
-        guard remoteEnabled, remoteTask == nil else { return }
+        guard let destination = activeSSH, remoteTask == nil else { return }
         let started = Date()
         let requestedRevision = full ? nil : revision
         nextRemote = started.addingTimeInterval(15)
         remoteTask = Task {
             do {
-                let payload = try await fetchRemoteSnapshot(requestedRevision)
+                try Task.checkCancellation()
+                let payload = try await fetchRemoteSnapshot(requestedRevision,destination)
                 guard !Task.isCancelled else { return }
                 applyRemote(payload,observedAt:started,keepWaiting:!full)
             } catch {
@@ -220,10 +247,15 @@ final class Desk: ObservableObject {
     }
 
     func applyRemote(_ payload: RemoteSnapshot, observedAt: Date = Date(), keepWaiting: Bool = true) {
+        guard let destination = activeSSH else { return }
         let failed = Set(Provider.allCases.filter { payload.issues.contains($0.rawValue) })
         remoteUnavailableProviders = failed
         if !payload.unchanged {
-            let received = payload.sessions.compactMap(\.session)
+            let received = payload.sessions.compactMap { row -> Session? in
+                guard var item = row.session else { return nil }
+                item.ssh = destination
+                return item
+            }
             remoteSessions = keepWaiting ? keepingWaitingRequests(in:received,from:remoteSessions,ifUnavailable:failed) : received
             revision = payload.revision
         }
@@ -385,7 +417,7 @@ final class Desk: ObservableObject {
     private var links: [Bookmark]
     private let stateDefaults: UserDefaults
     private let clock: () -> Date
-    private let fetchRemoteSnapshot: @MainActor (String?) async throws -> RemoteSnapshot
+    private let fetchRemoteSnapshot: @MainActor (String?, SSHDestination) async throws -> RemoteSnapshot
     private let activityLogEnabled: Bool
     private let autoReportsEnabled: Bool
     private let activityLog: ActivityLog
@@ -571,8 +603,8 @@ final class Desk: ObservableObject {
             failures.append("Macで\(localIssues)を取得できませんでした。")
         }
         if remoteEnabled, let remoteProblem {
-            failedHosts.append("myDesktop")
-            failures.append("myDesktopの取得状況　\(remoteProblem)")
+            failedHosts.append(remoteLabel)
+            failures.append("\(remoteLabel)の取得状況　\(remoteProblem)")
         }
         let message: String
         if !failures.isEmpty {
@@ -1221,7 +1253,7 @@ final class Desk: ObservableObject {
         // 起動直後は一覧が空のことがある。初回の取得が進行中なら同じ処理を待つ。
         if target.match(in:snapshot.sessions) == nil {
             if target.remote {
-                guard remoteEnabled else { throw RemoteError.offline }
+                guard let activeSSH, activeSSH.id == target.sshID else { throw RemoteError.offline }
                 fetchRemote()
                 await remoteTask?.value
             } else {
@@ -1232,11 +1264,8 @@ final class Desk: ObservableObject {
         if let current = target.match(in:snapshot.sessions) {
             item = current
         } else if target.remote {
-            // myDesktop の CLI は接続先で ID を再照合できる。旧通知では種別を推測しない。
-            guard target.channel != .codex || target.codexCLI == true else { throw RemoteError.missing }
-            item = Session(channel:target.channel,key:target.key,title:"",detail:"",updated:Date(),
-                           status:.history,remote:true,codexCLI:target.codexCLI == true,
-                           gravityCLI:target.channel == .gravity && (target.gravityCLI ?? true))
+            // Require a fresh match, including the remote working directory and CLI type.
+            throw RemoteError.missing
         } else {
             throw OpenError.historyMissing
         }
@@ -1255,6 +1284,9 @@ final class Desk: ObservableObject {
     }
 
     func launch(_ app: Provider, session: Session?) async throws {
+        if let session, session.remote, session.ssh == nil || session.ssh != activeSSH {
+            throw RemoteError.offline
+        }
         let opened = session.map { item in
             ResultVisibility.receiptTarget(snapshot.sessions.first { $0.id == item.id } ?? item,home:scanner.home)
         }

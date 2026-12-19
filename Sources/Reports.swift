@@ -421,10 +421,10 @@ enum PeriodReportBuilder {
         var remoteIDs = Set<String>()
         let allItems = Array(completedByID.values) + Array(workingByID.values) + Array(errorsByID.values)
         for item in allItems {
-            if item.machine == "myDesktop" { remoteIDs.insert(item.id) } else { macIDs.insert(item.id) }
+            if item.machine != "Mac" { remoteIDs.insert(item.id) } else { macIDs.insert(item.id) }
         }
         for item in waitingItems {
-            if item.machine == "myDesktop" { remoteIDs.insert(item.id) } else { macIDs.insert(item.id) }
+            if item.machine != "Mac" { remoteIDs.insert(item.id) } else { macIDs.insert(item.id) }
         }
 
         return PeriodReportSummary(
@@ -514,7 +514,7 @@ enum PeriodReportBuilder {
         let waitDurationText = summary.waitingTotalSeconds > 0
             ? "（合計 \(formatDuration(summary.waitingTotalSeconds))）"
             : ""
-        lines.append("- 対象端末: Mac \(summary.macSessionCount)件 / myDesktop \(summary.remoteSessionCount)件")
+        lines.append("- 対象端末: Mac \(summary.macSessionCount)件 / SSH \(summary.remoteSessionCount)件")
         lines.append("- 完了した作業: \(summary.completed.count)件")
         lines.append("- 操作待ち: \(summary.waitingCount)回\(waitDurationText)")
         lines.append("- 実行中のまま残っている作業: \(summary.stillWorking.count)件")

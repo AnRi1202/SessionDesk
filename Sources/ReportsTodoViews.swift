@@ -133,7 +133,7 @@ struct ReportSheet: View {
             metricPill("実行中", "\(summary.stillWorking.count)件", tint: StateTag.working.tint)
             metricPill("エラー", "\(summary.errors.count)件", tint: summary.errors.isEmpty ? .secondary : .orange)
             Spacer()
-            Text("Mac \(summary.macSessionCount) / myDesktop \(summary.remoteSessionCount)")
+            Text("Mac \(summary.macSessionCount) / SSH \(summary.remoteSessionCount)")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

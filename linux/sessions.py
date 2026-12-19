@@ -518,8 +518,18 @@ def gravity(home):
 
 def scan(home=HOME):
     items, issues = {}, []
-    for name, reader in (("Codex", codex), ("Claude", claude), ("Grok Bot", grok), ("Antigravity", gravity)):
+    # A new SSH host may only have one CLI installed. Report read failures for
+    # existing providers without treating an absent app as a connection problem.
+    providers = [
+        ("Codex", codex, (".codex",)),
+        ("Claude", claude, (".claude/projects", ".config/Claude")),
+        ("Grok Bot", grok, (".config/Grok Bot",)),
+        ("Antigravity", gravity, (".gemini/antigravity-cli",)),
+    ]
+    for name, reader, directories in providers:
         try:
+            if not any((home / path).exists() for path in directories):
+                continue
             for item in reader(home):
                 if item:
                     uid = item["kind"], item["key"]

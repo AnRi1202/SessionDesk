@@ -6,7 +6,7 @@
 
 ## Read the dashboard
 
-Build the [Mac app](../README.en.md#get-started) and open it. Session Desk reads session records from apps and CLIs installed on your Mac. The interface is in Japanese. The example below includes an optional Linux machine named `myDesktop`.
+Build the [Mac app](../README.en.md#get-started) and open it. Session Desk reads session records from apps and CLIs installed on your Mac. The interface is in Japanese. The app starts with this Mac only. The example below shows an optional Linux host registered as `myDesktop`.
 
 ![A Mac and Linux dashboard with pending questions, running tasks, and a completed test run](images/dashboard.png)
 
@@ -57,13 +57,21 @@ If you choose to switch services after a usage warning, review the handoff note 
 
 ### Linux over SSH
 
-Put the project at `~/dev/personal/SessionDesk/` on the Linux machine and follow the [Linux setup notes](../linux/README.md). Configure a trusted SSH alias named `myDesktop` on the Mac and verify that non-interactive SSH works. Turn on **myDesktop のセッションを統合** to display both machines. The Linux GUI can stay closed.
+The remote machine needs Linux and Python 3. Session Desk sends its bundled collector through SSH on standard input, so you can collect sessions without installing the app or script on the Linux host. The Linux desktop can stay closed while Session Desk collects records.
 
-The Mac retrieves titles, IDs, account labels, status, folders and short excerpts over SSH. Remote CLI launches use WezTerm on Linux and a TigerVNC profile at `~/.vnc/myDesktop.tigervnc` on the Mac, with local port 5901. Remote desktop Codex threads use the Mac app’s SSH connection.
+1. Connect from the Mac terminal with an OpenSSH Host alias such as `ssh lab-box` or a destination such as `ssh user@host`. For a custom port, use a command such as `ssh -p 2222 user@host`. Verify the host key fingerprint on the first connection, then check that the same destination accepts a non-interactive login with a command such as `ssh -o BatchMode=yes lab-box true`.
+2. In the Mac app settings, open **SSH 接続先…** (SSH hosts) and choose **接続先を追加** (Add host). Enter a Host alias or `user@host` in **ホスト**. Leave **ポート（任意）** (Optional port) blank to use your SSH configuration or the default port.
+3. Choose **接続をテスト** (Test connection) to fetch a session list once. Choose **登録して接続** (Save and connect) to start regular collection and display a second column beside the Mac sessions.
+
+![SSH settings with lab-box selected and an additional host with a custom port](images/ssh-settings.png)
+
+You can save multiple hosts and collect from one at a time. Use **接続** (Connect) on another host to switch, or use **編集** (Edit) or **削除** (Delete) to manage entries. **SSH 取り込みを停止** (Stop SSH collection) stops collection and keeps your saved hosts.
+
+The Mac retrieves titles, IDs, account labels, status, folders and short excerpts over SSH. Supported remote CLI sessions resume over SSH in WezTerm on the Mac and require the original working directory. To open a remote Codex thread in the Codex desktop app on the Mac, register the same OpenSSH Host alias in its SSH connections first. Set the username and port in the SSH configuration for that alias. Other supported GUI apps require a running XFCE desktop on the Linux host. To run Session Desk itself on Linux, see the [Linux setup notes](../linux/README.md).
 
 ### Local web app
 
-From the Mac checkout, run `./web.sh` and open `http://127.0.0.1:8764/`. Set `SESSION_DESK_WEB_PORT` to choose another port. Stop the server with Ctrl+C. Keep this interface on a trusted computer. Other local users can potentially access it. Drafts and notes use browser storage. Some initial settings are inherited from the Mac app.
+From the Mac checkout, run `./web.sh` and open `http://127.0.0.1:8764/`. Set `SESSION_DESK_WEB_PORT` to choose another port. Stop the server with Ctrl+C. Keep this interface on a trusted computer. Other local users can potentially access it. Drafts and notes use browser storage. The web app reads the host selected in the Mac app at startup. Restart the web app after changing that selection.
 
 ### AI monitoring and reports
 
@@ -93,10 +101,10 @@ Quit the Mac app before changing these optional preferences. For example, `defau
 
 - **An old status remains visible.** Use ⌘R and check the last update time. **同期をリセット** rebuilds the scan cache.
 - **A terminal session will not open.** Check that the working directory still exists, that WezTerm is installed, and that the CLI can resume the session. Switching between WezTerm windows may require macOS Accessibility permission.
-- **The Linux column is missing.** Check the SSH alias and enable remote sessions in settings. **未接続** means that the last connection failed.
+- **The Linux column is missing.** Open **SSH 接続先…** in the Mac app settings and connect to a saved host. **未接続** means that the last connection failed. Check the destination and authentication in the Mac terminal, then run **接続をテスト** in the host editor.
 
 ## Development and tests
 
-Use `./scripts/verify.sh --fast` for unit and syntax checks, the web collector build, and a scanner benchmark. The default `./scripts/verify.sh` also builds and signs the app locally. The `--full` option adds live history checks and GUI previews. Only run it on a Mac where reading those records is appropriate. Use fictional sessions in reports and keep credentials, private transcripts, screenshots of real sessions, and logs out of public issues.
+Use `./scripts/verify.sh --fast` for unit and syntax checks, the web collector build, and a scanner benchmark. The default `./scripts/verify.sh` also builds and signs the app locally. The `--full` option adds live history checks and GUI previews. Only run it on a Mac where reading those records is appropriate. To check collection against real records on a configured SSH host, run `./test.sh --ssh lab-box` with your own host alias. Use fictional sessions in reports and keep credentials, private transcripts, screenshots of real sessions, and logs out of public issues.
 
 [MIT License](../LICENSE)

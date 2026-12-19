@@ -939,7 +939,7 @@ details p {
 @media (max-width: 600px) {
   .machineSplit { display: none; }
   .machine[data-machine="Mac"]:not([hidden]):has(+ .machineSplit:not([hidden])) { flex: 1; }
-  .machine[data-machine="myDesktop"]:not([hidden]):not(:first-child) { border-top: 1px solid var(--rule); }
+  .machine[data-machine="SSH"]:not([hidden]):not(:first-child) { border-top: 1px solid var(--rule); }
   .filters select { max-width: none; }
 }
 

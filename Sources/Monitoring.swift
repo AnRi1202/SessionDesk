@@ -817,10 +817,10 @@ struct MonitorContext: Equatable, Sendable {
                               header:"現在実行中のセッション（\(workingCount)件）：")
         }
 
-        if containsAny(lower,["mydesktop","リモート","remote"]) {
-            let remoteTargets = targets.filter { $0.machine == "myDesktop" }
-            return formatList(remoteTargets,empty:"myDesktop 側で直近の稼働・更新はありません。",
-                              header:"myDesktop のセッション状況：")
+        if containsAny(lower,["ssh","リモート","remote"]) {
+            let remoteTargets = targets.filter { $0.machine != "Mac" }
+            return formatList(remoteTargets,empty:"SSH 接続先で直近の稼働・更新はありません。",
+                              header:"SSH 接続先のセッション状況：")
         }
 
         let terms = lower.split(whereSeparator:\.isWhitespace).map(String.init).filter { $0.count >= 2 }

@@ -38,7 +38,7 @@ private func inlinePreview(_ text: String, limit: Int) -> String {
 private struct WebRow: Encodable {
     let id, key, title, channel, status, group, folder, account, provider, preview: String
     let updated: Double
-    let pinned, link, acknowledgeable, attention, currentSource, handoff: Bool
+    let remote, pinned, link, acknowledgeable, attention, currentSource, handoff: Bool
 
     @MainActor init(_ item: Session, desk: Desk, now: Date) {
         id = item.id
@@ -54,6 +54,7 @@ private struct WebRow: Encodable {
         folder = item.folder
         account = item.accountLabel
         updated = item.updated.timeIntervalSince1970
+        remote = item.remote
         pinned = desk.pins.contains(item.id)
         link = item.isLink
         acknowledgeable = item.status.canAcknowledge || item.openedResult
@@ -262,7 +263,7 @@ private final class WebDesk {
         let local = UserDefaults(suiteName: "io.github.AnRi1202.SessionDesk.web")!
         if let desktop = UserDefaults(suiteName: "io.github.AnRi1202.SessionDesk") {
             let keys = [
-                "myDesktop", "ai", "monitorService", "private", "unreadRetentionHours", "notifyAttention",
+                "ai", "monitorService", "private", "unreadRetentionHours", "notifyAttention",
                 "notifyReplies", "notifyTriggers", "notifyUsage", "maxCodexDesktopInstances",
                 "openedResults", "seen", "seenCompletions", "unreadGrok", "pins", "links", "usageNames"
             ]
@@ -270,8 +271,11 @@ private final class WebDesk {
             local.register(defaults: Dictionary(uniqueKeysWithValues: inherited))
         }
         defaults = local
-        desk = Desk(remoteEnabled: local.bool(forKey: "myDesktop"), stateDefaults: local,
-                    loadCursorUsage: ExtraUsage.cursor)
+        let selected = UserDefaults(suiteName:"io.github.AnRi1202.SessionDesk")
+            .flatMap { SSHRegistry(defaults:$0).active }
+        desk = Desk(ssh:local.bool(forKey:"hideSSH") ? nil : selected,stateDefaults:local,
+                    loadCursorUsage:ExtraUsage.cursor)
+        desk.persistsSSH = false
         desk.sessionAlertsChanged = { [weak self] alerts in
             for alert in alerts {
                 let item = alert.item
@@ -346,7 +350,7 @@ private final class WebDesk {
             "Mac": Source(notice: localIssues.isEmpty ? "" : localIssues.joined(separator: "、") + " の取得に失敗",
                           checked: desk.updated?.timeIntervalSince1970 ?? 0,
                           rows: all.filter { !$0.1 }.map { $0.0 }),
-            "myDesktop": Source(notice: desk.remoteEnabled ? desk.remoteProblem ?? "" : "設定で無効",
+            "SSH": Source(notice: desk.remoteEnabled ? desk.remoteProblem ?? "" : "設定で無効",
                                 checked: desk.remoteTime?.timeIntervalSince1970 ?? 0,
                                 rows: all.filter { $0.1 }.map { $0.0 })
         ]
@@ -424,7 +428,13 @@ private final class WebDesk {
         }
         guard let enabled else { throw RequestError.invalid }
         switch key {
-        case "remote": if desk.remoteEnabled != enabled { desk.remoteEnabled = enabled }
+        case "remote":
+            if enabled && !desk.remoteEnabled {
+                guard let current = UserDefaults(suiteName:"io.github.AnRi1202.SessionDesk"),
+                      let selected = SSHRegistry(defaults:current).active else { throw RequestError.invalid }
+                desk.saveSSH(selected)
+            } else if !enabled { desk.selectSSH(nil) }
+            defaults.set(!enabled,forKey:"hideSSH")
         case "ai": if desk.useModel != enabled { desk.useModel = enabled }
         case "privateView":
             if desk.privateView != enabled {
